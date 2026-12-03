@@ -25,6 +25,10 @@ PlasmoidItem {
   property var ignored: []
   property string current: ""
   property int lcdRotation: 0
+  // cover = recorta para llenar el círculo, contain = entero con bordes, stretch = estira a 480×480
+  property string fit: "cover"
+  readonly property var fits: ["cover", "contain", "stretch"]
+  readonly property var fitIcons: ({ cover: "zoom-fit-best", contain: "zoom-original", stretch: "transform-scale" })
   property bool streaming: false
   property bool installed: true
   property string tool: ""
@@ -36,6 +40,9 @@ PlasmoidItem {
   property bool statusError: false
 
   Plasmoid.icon: "video-display"
+  // Color del punto de estado (igual que la bandeja de Windows)
+  readonly property color stateColor: !connected ? Kirigami.Theme.negativeTextColor
+    : streaming && current ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.neutralTextColor
   Plasmoid.status: connected ? PlasmaCore.Types.ActiveStatus : PlasmaCore.Types.PassiveStatus
   toolTipMainText: S.t("title")
   toolTipSubText: !connected ? S.t("disconnected")
@@ -80,6 +87,7 @@ PlasmoidItem {
       ignored = s.ignored || []
       current = s.current || ""
       lcdRotation = s.rotation || 0
+      if (!(busy && busyKind === "fit")) fit = fits.indexOf(s.fit) >= 0 ? s.fit : "cover"
       streaming = !!s.streaming
       installed = s.installed !== false
       tool = s.tool || ""
@@ -105,7 +113,8 @@ PlasmoidItem {
     exec(shq(tool) + " " + args.map(shq).join(" "), function(code, out, err) {
       if (code === 0) {
         status = kind === "save" ? S.t("saved").arg(baseName(file))
-          : kind === "rotate" ? S.t("rotated") : ""
+          : kind === "rotate" ? S.t("rotated")
+          : kind === "fit" ? S.t("fitted") : ""
         statusError = false
       } else {
         status = S.t("failed").arg(errorLine(err || out))
@@ -117,9 +126,41 @@ PlasmoidItem {
     })
   }
 
-  function put(path) { if (connected) runTool("save", path, ["poner", path]) }
+  // Conserva el encaje elegido al cambiar de archivo (poner sin --fit volvería a "cover").
+  function put(path) { if (connected) runTool("save", path, ["poner", path, "--fit", fit]) }
+  // Vuelve a poner el archivo actual con otro encaje; el servicio lo cambia en vivo.
+  function setFit(f) {
+    if (busy || !connected || f === fit || fits.indexOf(f) < 0) return
+    if (!current) { status = S.t("fitNoFile"); statusError = true; return }
+    fit = f
+    runTool("fit", current, ["poner", current, "--fit", f])
+  }
   function rotate(r) { if (connected && r !== lcdRotation) runTool("rotate", "", ["rotar", String(r * 90)]) }
   function startService() { runTool("start", "", ["iniciar"]) }
+  // Apagar = parar el servicio (la pantalla se apaga); encender = arrancarlo.
+  function stopService() { runTool("stop", "", ["parar"]) }
+
+  // Icono del panel con un punto de estado: verde transmitiendo, ámbar parada, rojo sin conectar.
+  compactRepresentation: MouseArea {
+    hoverEnabled: true
+    onClicked: root.expanded = !root.expanded
+    Kirigami.Icon {
+      anchors.fill: parent
+      source: Plasmoid.icon
+      active: parent.containsMouse
+      opacity: root.connected ? 1 : 0.6
+    }
+    Rectangle {
+      width: Math.max(6, Math.round(parent.width * 0.32))
+      height: width
+      radius: width / 2
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      color: root.stateColor
+      border.width: 1
+      border.color: Kirigami.Theme.backgroundColor
+    }
+  }
 
   Component.onCompleted: refresh()
   onExpandedChanged: if (root.expanded) {
@@ -139,7 +180,7 @@ PlasmoidItem {
   fullRepresentation: PlasmaExtras.Representation {
     Layout.minimumWidth: Kirigami.Units.gridUnit * 20
     Layout.preferredWidth: Kirigami.Units.gridUnit * 24
-    Layout.preferredHeight: Kirigami.Units.gridUnit * 30
+    Layout.preferredHeight: Kirigami.Units.gridUnit * 34
     collapseMarginsHint: true
 
     header: PlasmaExtras.PlasmoidHeading {
@@ -165,9 +206,9 @@ PlasmoidItem {
           }
           PlasmaComponents.Label {
             text: !root.connected ? S.t("disconnected")
-              : root.streaming ? S.t("streaming") : S.t("stopped")
-            color: root.connected && root.streaming ? Kirigami.Theme.positiveTextColor
-              : root.connected ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.disabledTextColor
+              : !root.streaming ? S.t("stopped")
+              : root.current ? S.t("saved").arg(root.baseName(root.current)) : S.t("nofile")
+            color: root.stateColor
             font: Kirigami.Theme.smallFont
             Layout.fillWidth: true
             elide: Text.ElideRight
@@ -175,11 +216,12 @@ PlasmoidItem {
         }
 
         PlasmaComponents.Button {
-          visible: root.connected && root.installed && !root.streaming
-          text: S.t("startService")
-          icon.name: "media-playback-start"
+          visible: root.installed && (root.connected || root.streaming)
+          text: root.streaming ? S.t("turnOff") : S.t("turnOn")
+          icon.name: root.streaming ? "system-shutdown" : "media-playback-start"
           enabled: !root.busy
-          onClicked: root.startService()
+          onClicked: root.streaming ? root.stopService() : root.startService()
+          PlasmaComponents.ToolTip { text: root.streaming ? S.t("turnOffTip") : S.t("turnOnTip") }
         }
       }
     }
@@ -207,7 +249,8 @@ PlasmoidItem {
           : root.busy ? Kirigami.MessageType.Information : Kirigami.MessageType.Positive
         text: root.busy
           ? (root.busyKind === "save" ? S.t("saving").arg(root.baseName(root.busyFile))
-             : root.busyKind === "rotate" ? S.t("rotating") : "…")
+             : root.busyKind === "rotate" ? S.t("rotating")
+             : root.busyKind === "fit" ? S.t("fitting") : "…")
           : root.status
       }
 
@@ -274,30 +317,73 @@ PlasmoidItem {
               border.color: tile.isCurrent ? Kirigami.Theme.highlightColor
                 : Qt.alpha(Kirigami.Theme.textColor, 0.15)
 
+              // Miniatura recortada en círculo, como la pantalla
               Item {
                 id: thumb
                 x: Kirigami.Units.smallSpacing
                 y: Kirigami.Units.smallSpacing
                 width: parent.width - 2 * Kirigami.Units.smallSpacing
                 height: width
-                clip: true
 
-                Image {
-                  visible: !tile.modelData.video
+                Rectangle {
                   anchors.fill: parent
-                  source: tile.modelData.video ? "" : "file://" + tile.modelData.path
+                  radius: width / 2
+                  color: "#111111"
+                  border.width: tile.isCurrent ? 3 : 0
+                  border.color: Kirigami.Theme.highlightColor
+                }
+
+                // Solo para saber la proporción de la imagen (no se dibuja)
+                Image {
+                  id: probe
+                  visible: false
+                  source: tile.modelData.thumb ? "file://" + tile.modelData.thumb : ""
                   sourceSize.width: 192
-                  sourceSize.height: 192
-                  fillMode: Image.PreserveAspectCrop
                   asynchronous: true
                 }
 
+                Canvas {
+                  id: circle
+                  anchors.fill: parent
+                  anchors.margins: 3
+                  property string src: tile.modelData.thumb ? "file://" + tile.modelData.thumb : ""
+                  onSrcChanged: { if (src) loadImage(src); requestPaint() }
+                  Component.onCompleted: if (src) loadImage(src)
+                  onImageLoaded: requestPaint()
+                  Connections { target: probe; function onStatusChanged() { circle.requestPaint() } }
+                  onPaint: {
+                    var c = getContext("2d")
+                    c.reset()
+                    c.beginPath()
+                    c.arc(width / 2, height / 2, width / 2, 0, 2 * Math.PI)
+                    c.closePath()
+                    c.clip()
+                    c.fillStyle = "#222222"
+                    c.fill()
+                    if (src && isImageLoaded(src) && probe.implicitWidth > 0) {
+                      var k = Math.max(width / probe.implicitWidth, height / probe.implicitHeight)
+                      var dw = probe.implicitWidth * k, dh = probe.implicitHeight * k
+                      c.drawImage(src, (width - dw) / 2, (height - dh) / 2, dw, dh)
+                    }
+                  }
+                }
+
+                // Video: ▶ encima de la miniatura (o el icono mientras se crea)
                 Kirigami.Icon {
-                  visible: !!tile.modelData.video
+                  visible: !!tile.modelData.video && !tile.modelData.thumb
                   anchors.centerIn: parent
                   width: Kirigami.Units.iconSizes.large
                   height: width
                   source: "video-x-generic"
+                }
+                Kirigami.Icon {
+                  visible: !!tile.modelData.video && !!tile.modelData.thumb
+                  anchors.centerIn: parent
+                  width: Kirigami.Units.iconSizes.medium
+                  height: width
+                  source: "media-playback-start"
+                  color: "white"
+                  isMask: true
                 }
 
                 PlasmaComponents.BusyIndicator {
@@ -307,10 +393,10 @@ PlasmoidItem {
 
                 Rectangle {
                   visible: tile.isCurrent
-                  anchors.left: parent.left
+                  anchors.horizontalCenter: parent.horizontalCenter
                   anchors.bottom: parent.bottom
-                  anchors.margins: 3
-                  width: currentLabel.implicitWidth + 6
+                  anchors.bottomMargin: 6
+                  width: currentLabel.implicitWidth + 8
                   height: currentLabel.implicitHeight + 2
                   radius: 3
                   color: Kirigami.Theme.highlightColor
@@ -383,7 +469,6 @@ PlasmoidItem {
         Layout.fillWidth: true
         Layout.leftMargin: Kirigami.Units.largeSpacing
         Layout.rightMargin: Kirigami.Units.largeSpacing
-        Layout.bottomMargin: Kirigami.Units.largeSpacing
         spacing: Kirigami.Units.smallSpacing
 
         Repeater {
@@ -396,6 +481,36 @@ PlasmoidItem {
             checked: root.lcdRotation === modelData
             enabled: root.connected && root.installed && !root.busy
             onClicked: { checked = Qt.binding(function() { return root.lcdRotation === modelData }); root.rotate(modelData) }
+          }
+        }
+      }
+
+      Kirigami.Heading {
+        level: 5
+        text: S.t("fit")
+        Layout.leftMargin: Kirigami.Units.largeSpacing
+        opacity: 0.8
+      }
+
+      RowLayout {
+        Layout.fillWidth: true
+        Layout.leftMargin: Kirigami.Units.largeSpacing
+        Layout.rightMargin: Kirigami.Units.largeSpacing
+        Layout.bottomMargin: Kirigami.Units.largeSpacing
+        spacing: Kirigami.Units.smallSpacing
+
+        Repeater {
+          model: root.fits
+          PlasmaComponents.Button {
+            required property string modelData
+            Layout.fillWidth: true
+            text: S.t("fit." + modelData)
+            icon.name: root.fitIcons[modelData]
+            checkable: true
+            checked: root.fit === modelData
+            enabled: root.connected && root.installed && !root.busy && root.current !== ""
+            onClicked: { checked = Qt.binding(function() { return root.fit === modelData }); root.setFit(modelData) }
+            PlasmaComponents.ToolTip { text: S.t("fitTip." + modelData) }
           }
         }
       }

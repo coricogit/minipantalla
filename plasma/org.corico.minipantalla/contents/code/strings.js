@@ -19,7 +19,22 @@ var STRINGS = {
     current: "CURRENT",
     startService: "Start service",
     missingCli: "The minipantalla CLI is missing. Run install.sh from the minipantalla repo.",
-    ignored: "Skipped, no .gif/.png/.jpg/.mp4… extension: %1"
+    ignored: "Skipped, no .gif/.png/.jpg/.mp4… extension: %1",
+    nofile: "Connected · choose a file",
+    turnOff: "Turn off",
+    turnOn: "Turn on",
+    turnOffTip: "Stop streaming; the screen goes dark",
+    turnOnTip: "Start streaming again",
+    fit: "Fit",
+    "fit.cover": "Crop",
+    "fit.contain": "Fit",
+    "fit.stretch": "Stretch",
+    "fitTip.cover": "Fill the round screen, trimming the edges",
+    "fitTip.contain": "Show the whole picture, with borders",
+    "fitTip.stretch": "Fill the screen without keeping the proportions",
+    fitting: "Applying fit…",
+    fitted: "Fit applied",
+    fitNoFile: "Pick a file first to adjust it."
   },
   es: {
     title: "Mini pantalla",
@@ -39,7 +54,22 @@ var STRINGS = {
     current: "ACTUAL",
     startService: "Iniciar servicio",
     missingCli: "Falta el CLI minipantalla. Ejecuta install.sh del repo minipantalla.",
-    ignored: "Ignorados por no tener extensión .gif/.png/.jpg/.mp4…: %1"
+    ignored: "Ignorados por no tener extensión .gif/.png/.jpg/.mp4…: %1",
+    nofile: "Conectada · elige un archivo",
+    turnOff: "Apagar",
+    turnOn: "Encender",
+    turnOffTip: "Deja de transmitir; la pantalla se apaga",
+    turnOnTip: "Vuelve a transmitir",
+    fit: "Encaje",
+    "fit.cover": "Recortar",
+    "fit.contain": "Encajar",
+    "fit.stretch": "Estirar",
+    "fitTip.cover": "Llena la pantalla redonda recortando los bordes",
+    "fitTip.contain": "Muestra la imagen entera, con bordes",
+    "fitTip.stretch": "Llena la pantalla sin respetar las proporciones",
+    fitting: "Aplicando encaje…",
+    fitted: "Encaje aplicado",
+    fitNoFile: "Elige primero un archivo para ajustarlo."
   }
 }
 

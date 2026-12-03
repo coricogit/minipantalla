@@ -41,7 +41,11 @@ that lets your user talk to the screen. It also:
 - links `~/.local/bin/minipantalla` to this folder (keep the folder where you cloned it)
 - creates `~/Pictures/minipantalla` for your media (override it with `MINIPANTALLA_DIR`)
 - on Omarchy, copies the bar plugin to `~/.config/omarchy/plugins/corico.minipantalla` and enables it
-- on KDE Plasma, installs the **Mini Screen** widget. Add it with right-click on the panel > *Add Widgets*
+- on KDE Plasma, installs the **Mini Screen** widget. Add it with right-click on the panel > *Add Widgets*.
+  It shows your files as round thumbnails, like the screen (videos with one frame), and lets you
+  pick the rotation and the fit (crop, fit or stretch). *Turn off* stops the service and turns the
+  screen off, and the dot on the icon says whether it is streaming (green), stopped (amber) or
+  unplugged (red)
 - installs and starts `minipantalla.service` (systemd user unit)
 
 Update with `git pull && ./install.sh`. Remove it with `./install.sh --uninstall`.

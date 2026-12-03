@@ -39,7 +39,11 @@ que deja a tu usuario usar la pantalla. Además:
 - enlaza `~/.local/bin/minipantalla` a esta carpeta (no la muevas después de clonarla)
 - crea `~/Pictures/minipantalla` para tus archivos (se cambia con `MINIPANTALLA_DIR`)
 - en Omarchy, copia el plugin a `~/.config/omarchy/plugins/corico.minipantalla` y lo activa
-- en KDE Plasma, instala el widget **Mini pantalla**. Añádelo con clic derecho en el panel > *Añadir widgets*
+- en KDE Plasma, instala el widget **Mini pantalla**. Añádelo con clic derecho en el panel > *Añadir widgets*.
+  Muestra tus archivos con miniaturas redondas, como la pantalla (los videos con un fotograma),
+  y deja elegir la rotación y el encaje (recortar, encajar o estirar). El botón *Apagar* para
+  el servicio y apaga la pantalla, y el punto del icono dice si transmite (verde), está parada (ámbar)
+  o desconectada (rojo)
 - instala y arranca `minipantalla.service` (unidad de usuario de systemd)
 
 Para actualizar: `git pull && ./install.sh`. Para quitarlo: `./install.sh --uninstall`.
