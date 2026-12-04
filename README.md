@@ -50,6 +50,12 @@ that lets your user talk to the screen. It also:
 
 Update with `git pull && ./install.sh`. Remove it with `./install.sh --uninstall`.
 
+### As a package
+
+[`aur/PKGBUILD`](aur/PKGBUILD) builds `minipantalla-git` (CLI in `/usr/bin`, service as a systemd
+user unit, udev rule and the Plasma widget). From a clone: `cd aur && makepkg -si`, then
+`systemctl --user enable --now minipantalla`. Don't mix it with `./install.sh`: uninstall one first.
+
 ## Usage
 
 The CLI messages are in Spanish. The commands:
@@ -57,14 +63,23 @@ The CLI messages are in Spanish. The commands:
 | Command | What it does |
 |---|---|
 | `minipantalla poner <file>` | Show a GIF, image or video (streamed live by the service) |
+| `minipantalla lista <files...> [--cada 30s]` | Rotate through several files on its own (`2m`, `1h`...) |
+| `minipantalla encima <file>` / `encima --quitar` | Put a file on top of the chosen one or the playlist, until removed |
 | `minipantalla rotar 0\|90\|180\|270` | Rotate the picture |
-| `minipantalla estado` | Service status |
+| `minipantalla bloqueo si\|no` | Turn the screen off while the session is locked (on by default) |
+| `minipantalla estado` | What is on the screen now and the service status |
 | `minipantalla iniciar` / `parar` | Start / stop the service (stopping turns the screen off) |
 | `minipantalla guardar <file>` | Store the file in the screen's own memory so it plays without a PC |
 | `minipantalla transmitir <file>` | Stream manually in the terminal (service must be stopped) |
 | `minipantalla info` | Show the resolution (connection test) |
 
 `--fit cover|contain|stretch` chooses how a file that isn't 480×480 is fitted.
+Every command also has an English name: `set`, `playlist`, `overlay`, `rotate`, `lock on|off`,
+`status`, `start`, `stop`, `install`, `stream`.
+
+The service notices changes with inotify, and if the file on screen is rewritten (a clock face
+redrawn by another program) it sends it again as soon as it is fully written. What is shown right
+now is in `$XDG_RUNTIME_DIR/minipantalla/estado.json`. Tests: `python3 -m unittest discover -s tests`.
 
 ## Known limits
 

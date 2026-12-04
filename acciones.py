@@ -5,8 +5,11 @@
     acciones.py rotar <0|1|2|3>                                   (idem)
     acciones.py guardar <archivo> [--fit ...] [--colores N] [--avi]
     acciones.py mostrar
+    acciones.py lista <archivo>... [--cada 30s|2m|1h]              (rota sola)
+    acciones.py encima <archivo> | --quitar                        (por encima de todo)
+    acciones.py bloqueo si|no                                      (apagar al bloquear)
 
-`elegir` y `rotar` solo cambian settings.ini: el servicio (servicio.py) lo
+`elegir`, `rotar`, `lista`, `encima` y `bloqueo` solo cambian settings.ini: el servicio (servicio.py) lo
 detecta y transmite en vivo. `guardar` escribe en la memoria de la pantalla.
 
 Diferencias con `cli.py save`:
@@ -23,12 +26,14 @@ Diferencias con `cli.py save`:
 """
 import argparse
 import io
+import json
 import os
 import shutil
 import struct
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.join(HERE, "vendor"))
@@ -277,14 +282,56 @@ def poner(path, fit, as_avi=False, colors=128):
     core.save_cfg(cfg)
 
 
-def elegir(path, fit):
-    """Deja el archivo como el que transmite el servicio (sin tocar el USB)."""
+def check_media(path):
     if not os.path.isfile(path):
         raise MediaError("No existe el archivo: %s" % path)
     if os.path.splitext(path)[1].lower() not in media_exts():
         raise MediaError("Formato no soportado: %s" % os.path.basename(path))
+    return os.path.abspath(path)
+
+
+def elegir(path, fit):
+    """Deja el archivo como el que transmite el servicio (sin tocar el USB). Quita la lista y lo de encima."""
+    path = check_media(path)
     cfg = core.load_cfg()
-    cfg.update(ResPath=os.path.abspath(path), Fit=fit, OffMode=0, WorkMode=0)
+    cfg.update(ResPath=path, Fit=fit, OffMode=0, WorkMode=0, Lista="[]", Encima="")
+    core.save_cfg(cfg)
+
+
+def segundos(text):
+    """'45', '45s', '2m', '1h' -> segundos (mínimo 5)."""
+    text = text.strip().lower()
+    mult = {"s": 1, "m": 60, "h": 3600}.get(text[-1:], None)
+    try:
+        n = float(text[:-1] if mult else text) * (mult or 1)
+    except ValueError:
+        raise argparse.ArgumentTypeError("usa por ejemplo 30s, 2m o 1h") from None
+    if n < 5:
+        raise argparse.ArgumentTypeError("como mínimo 5 segundos")
+    return int(n)
+
+
+def lista(paths, cada, fit=None):
+    """Rota entre varios archivos, `cada` segundos cada uno."""
+    paths = [check_media(p) for p in paths]
+    cfg = core.load_cfg()
+    cfg.update(Lista=json.dumps(paths, ensure_ascii=False), Cada=cada, ListaDesde=int(time.time()),
+               ResPath=paths[0], OffMode=0, WorkMode=0, Encima="")
+    if fit:
+        cfg["Fit"] = fit
+    core.save_cfg(cfg)
+
+
+def encima(path):
+    """Pone un archivo por encima de lo elegido (o la lista) hasta quitarlo. None lo quita."""
+    cfg = core.load_cfg()
+    cfg["Encima"] = check_media(path) if path else ""
+    core.save_cfg(cfg)
+
+
+def bloqueo(on):
+    cfg = core.load_cfg()
+    cfg["ApagarBloqueo"] = 1 if on else 0
     core.save_cfg(cfg)
 
 
@@ -322,6 +369,15 @@ def main():
     r = sp.add_parser("rotar")
     r.add_argument("dir", type=int, choices=[0, 1, 2, 3])
     sp.add_parser("mostrar")
+    li = sp.add_parser("lista")
+    li.add_argument("files", nargs="+")
+    li.add_argument("--cada", type=segundos, default=30, help="tiempo por archivo: 30s, 2m, 1h")
+    li.add_argument("--fit", choices=["cover", "contain", "stretch"])
+    en = sp.add_parser("encima")
+    en.add_argument("file", nargs="?")
+    en.add_argument("--quitar", action="store_true")
+    bl = sp.add_parser("bloqueo")
+    bl.add_argument("on", choices=["si", "sí", "no", "on", "off"])
     a = ap.parse_args()
     try:
         if a.cmd == "elegir":
@@ -330,6 +386,14 @@ def main():
             poner(a.file, a.fit, a.avi, a.colores)
         elif a.cmd == "rotar":
             rotar(a.dir)
+        elif a.cmd == "lista":
+            lista(a.files, a.cada, a.fit)
+        elif a.cmd == "encima":
+            if a.quitar == bool(a.file):
+                ap.error("di un archivo o --quitar")
+            encima(None if a.quitar else a.file)
+        elif a.cmd == "bloqueo":
+            bloqueo(a.on in ("si", "sí", "on"))
         else:
             mostrar()
     except LcdError as e:

@@ -22,7 +22,19 @@ import time
 VID, PID = "2a55", "9990"
 HOME = os.path.expanduser("~")
 FOLDER = os.environ.get("MINIPANTALLA_DIR") or os.path.join(HOME, "Pictures", "minipantalla")
-TOOL = os.path.join(HOME, ".local", "bin", "minipantalla")
+RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid()
+ESTADO = os.path.join(RUNTIME, "minipantalla", "estado.json")
+
+
+def find_tool():
+    """El CLI: el de ./install.sh (~/.local/bin) o el del paquete (/usr/bin)."""
+    local = os.path.join(HOME, ".local", "bin", "minipantalla")
+    if os.access(local, os.X_OK):
+        return local
+    return shutil.which("minipantalla") or local
+
+
+TOOL = find_tool()
 SETTINGS = os.path.join(HOME, ".config", "AppotechLCD", "settings.ini")
 EXTS = {".gif", ".png", ".jpg", ".jpeg", ".bmp", ".mp4", ".mkv", ".webm", ".mov", ".avi"}
 VIDEO = {".mp4", ".mkv", ".webm", ".mov", ".avi"}
@@ -130,6 +142,16 @@ def make_thumb(path, png):
             pass
 
 
+def showing():
+    """Lo que el servicio tiene en la pantalla ahora mismo (puede ser de una lista)."""
+    try:
+        with open(ESTADO, encoding="utf-8") as f:
+            e = json.load(f)
+        return e.get("archivo") or "" if isinstance(e, dict) else ""
+    except (OSError, ValueError):
+        return ""
+
+
 def state():
     s = settings()
     try:
@@ -143,6 +165,7 @@ def state():
         "files": files,
         "ignored": ignored,
         "current": s.get("ResPath", ""),
+        "showing": showing(),
         "rotation": rotation,
         "fit": s.get("Fit") if s.get("Fit") in FITS else "cover",
         "streaming": streaming(),

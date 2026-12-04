@@ -1,0 +1,49 @@
+# Maintainer: coricogit <https://github.com/coricogit>
+pkgname=minipantalla-git
+pkgver=r0
+pkgrel=1
+pkgdesc="Linux support for the round 2.1in AX206 USB mini screen (2a55:9990): CLI, live-streaming service and KDE Plasma widget"
+arch=(any)
+url="https://github.com/coricogit/minipantalla"
+license=(GPL-3.0-or-later)
+depends=(python python-pyusb python-pillow ffmpeg python-dbus python-gobject)
+optdepends=('plasma-workspace: the "Mini Screen" panel widget')
+makedepends=(git)
+provides=(minipantalla)
+conflicts=(minipantalla)
+install=minipantalla.install
+source=("git+https://github.com/coricogit/minipantalla.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd minipantalla
+  printf "r%s.%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+}
+
+check() {
+  cd minipantalla
+  python3 -m unittest discover -s tests
+}
+
+package() {
+  cd minipantalla
+  local lib=/usr/lib/minipantalla
+
+  install -Dm755 minipantalla "$pkgdir$lib/minipantalla"
+  install -Dm644 -t "$pkgdir$lib" servicio.py acciones.py vigia.py minipantalla.service
+  install -Dm644 -t "$pkgdir$lib/vendor" vendor/*.py vendor/LICENSE vendor/UPSTREAM
+  install -d "$pkgdir/usr/bin"
+  ln -s "$lib/minipantalla" "$pkgdir/usr/bin/minipantalla"
+
+  install -Dm644 70-minipantalla.rules "$pkgdir/usr/lib/udev/rules.d/70-minipantalla.rules"
+  sed "s|@DIR@|$lib|g" minipantalla.service | install -Dm644 /dev/stdin "$pkgdir/usr/lib/systemd/user/minipantalla.service"
+
+  local plasmoid="$pkgdir/usr/share/plasma/plasmoids/org.corico.minipantalla"
+  install -d "$(dirname "$plasmoid")"
+  cp -r plasma/org.corico.minipantalla "$plasmoid"
+  install -Dm644 plugin/corico.minipantalla/lcdstate.py "$plasmoid/contents/code/lcdstate.py"
+  find "$plasmoid" -type d -exec chmod 755 {} + -o -type f -exec chmod 644 {} +
+
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 -t "$pkgdir/usr/share/doc/$pkgname" README.md README.es.md
+}

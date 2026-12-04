@@ -1,2 +1,6 @@
 __pycache__/
 *.pyc
+aur/src/
+aur/pkg/
+aur/*.pkg.tar.*
+aur/minipantalla/

@@ -70,6 +70,15 @@ class PyUSBTransport:
             backend = libusb_package.get_libusb1_backend()
         except Exception:
             pass
+        try:
+            self._open(usb, backend)
+        except usb.core.USBError as e:
+            if e.errno == errno.EACCES:       # right after login udev may not have granted access yet
+                raise LcdError("No permission to open the LCD yet (udev rule 70-minipantalla.rules). "
+                               "If it lasts, unplug it and plug it back") from None
+            raise LcdError("Could not open the LCD: %s" % e) from None
+
+    def _open(self, usb, backend):
         self.dev = usb.core.find(idVendor=VID, idProduct=PID, backend=backend)
         if self.dev is None:
             raise LcdError("LCD %04X:%04X not found. Check the cable, and on Windows make sure the "
