@@ -1,0 +1,16 @@
+post_install() {
+  udevadm control --reload-rules 2>/dev/null || true
+  udevadm trigger --subsystem-match=usb --attr-match=idVendor=2a55 2>/dev/null || true
+  cat <<'MSG'
+==> Turn on the live-streaming service for your user (no sudo):
+      systemctl --user enable --now minipantalla
+==> If you used ./install.sh before, remove its copies first:
+      rm -f ~/.local/bin/minipantalla ~/.config/systemd/user/minipantalla.service
+==> KDE Plasma: right-click the panel > Add Widgets > "Mini Screen".
+MSG
+}
+
+post_upgrade() {
+  udevadm control --reload-rules 2>/dev/null || true
+  echo "==> Restart the service to use the new version: systemctl --user restart minipantalla"
+}

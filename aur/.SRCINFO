@@ -1,0 +1,22 @@
+pkgbase = minipantalla-git
+	pkgdesc = Linux support for the round 2.1in AX206 USB mini screen (2a55:9990): CLI, live-streaming service and KDE Plasma widget
+	pkgver = r0
+	pkgrel = 1
+	url = https://github.com/coricogit/minipantalla
+	install = minipantalla.install
+	arch = any
+	license = GPL-3.0-or-later
+	makedepends = git
+	depends = python
+	depends = python-pyusb
+	depends = python-pillow
+	depends = ffmpeg
+	depends = python-dbus
+	depends = python-gobject
+	optdepends = plasma-workspace: the "Mini Screen" panel widget
+	provides = minipantalla
+	conflicts = minipantalla
+	source = git+https://github.com/coricogit/minipantalla.git
+	sha256sums = SKIP
+
+pkgname = minipantalla-git
