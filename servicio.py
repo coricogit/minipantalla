@@ -123,19 +123,38 @@ def load():
     return cfg
 
 
+def file_mtime(path):
+    try:
+        return os.stat(path).st_mtime_ns
+    except OSError:
+        return None
+
+
 def watch(cfg, cmds, current, done):
-    """Hilo: si cambia settings.ini, pide a do_play que cambie de archivo/rotación."""
+    """Hilo: si cambia settings.ini, pide a do_play que cambie de archivo/rotación.
+
+    También si cambia el propio archivo que se transmite: así una imagen que
+    otro programa reescribe (una esfera de reloj, la portada de lo que suena)
+    se ve al momento, sin elegirla otra vez.
+    """
     seen = cfg_mtime()
+    seen_file = file_mtime(current[0][0])
     while not halt.is_set() and not done.is_set():
         time.sleep(POLL_S)
         m = cfg_mtime()
+        f = file_mtime(current[0][0])
         if m == seen:
+            if f is not None and f != seen_file:
+                seen_file = f
+                w = current[0]
+                cmds.put(("media", w[0], w[1], None))
             continue
         seen = m
         new = load()
         w = wanted(new)
         if w is None or w == current[0]:
             continue
+        seen_file = file_mtime(w[0])
         cfg["LcdDir"] = w[2]               # do_play lee la rotación de este mismo dict
         current[0] = w
         log("cambio a %s (rotación %d°)" % (os.path.basename(w[0]), w[2] * 90))
