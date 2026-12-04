@@ -48,19 +48,35 @@ que deja a tu usuario usar la pantalla. Además:
 
 Para actualizar: `git pull && ./install.sh`. Para quitarlo: `./install.sh --uninstall`.
 
+### Como paquete
+
+[`aur/PKGBUILD`](aur/PKGBUILD) construye `minipantalla-git` (el CLI en `/usr/bin`, el servicio como
+unidad de usuario, la regla udev y el widget de Plasma). Desde el clon: `cd aur && makepkg -si` y
+luego `systemctl --user enable --now minipantalla`. No lo mezcles con `./install.sh`: quita uno antes.
+
 ## Uso
 
 | Comando | Qué hace |
 |---|---|
 | `minipantalla poner <archivo>` | Muestra un GIF, imagen o video (lo transmite el servicio) |
+| `minipantalla lista <archivos...> [--cada 30s]` | Va rotando sola entre varios archivos (`2m`, `1h`...) |
+| `minipantalla encima <archivo>` / `encima --quitar` | Pone un archivo por encima de lo elegido o la lista, hasta quitarlo |
 | `minipantalla rotar 0\|90\|180\|270` | Gira la imagen |
-| `minipantalla estado` | Estado del servicio |
+| `minipantalla bloqueo si\|no` | Apaga la pantalla mientras la sesión está bloqueada (sí por defecto) |
+| `minipantalla estado` | Qué se ve ahora y cómo va el servicio |
 | `minipantalla iniciar` / `parar` | Arranca o para el servicio (al parar, la pantalla se apaga) |
 | `minipantalla guardar <archivo>` | Graba el archivo en la memoria de la pantalla para que se vea sin PC |
 | `minipantalla transmitir <archivo>` | Transmite a mano en la terminal (con el servicio parado) |
 | `minipantalla info` | Muestra la resolución (prueba la conexión) |
 
 `--fit cover|contain|stretch` elige cómo encajar un archivo que no sea de 480×480.
+Cada comando tiene también nombre en inglés: `set`, `playlist`, `overlay`, `rotate`, `lock on|off`,
+`status`, `start`, `stop`, `install`, `stream`.
+
+El servicio se entera de los cambios con inotify, y si el archivo en pantalla se reescribe (una
+esfera de reloj que redibuja otro programa) lo vuelve a mandar en cuanto termina de escribirse. Lo
+que se ve ahora queda en `$XDG_RUNTIME_DIR/minipantalla/estado.json`. Pruebas:
+`python3 -m unittest discover -s tests`.
 
 ## Límites conocidos
 

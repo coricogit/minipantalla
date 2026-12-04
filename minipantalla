@@ -8,6 +8,7 @@ DIR="$(dirname "$(readlink -f "$0")")"
 CLI=(python3 "$DIR/vendor/cli.py")
 ACT=(python3 "$DIR/acciones.py")
 UNIT=minipantalla.service
+ESTADO="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/minipantalla/estado.json"
 
 usage() {
   cat <<'EOF'
@@ -15,8 +16,12 @@ Uso: minipantalla <comando> [opciones]
 
   poner <archivo>           Transmite en vivo ese gif/imagen/video (lo hace el servicio,
                             fluido y a todo color). Con el PC apagado la pantalla se apaga.
+  lista <archivos...>       Va rotando entre varios archivos (--cada 30s, 2m, 1h; por defecto 30s)
+  encima <archivo>          Lo pone por encima de lo elegido o la lista hasta que hagas
+  encima --quitar           ...esto (lo usa "lo que suena" de las esferas)
   rotar <0|90|180|270>      Gira la imagen
-  estado                    Muestra si el servicio está transmitiendo y qué
+  bloqueo si|no             Apagar la pantalla mientras la sesión está bloqueada (por defecto sí)
+  estado                    Qué se ve ahora y cómo va el servicio
   iniciar | parar           Arranca o para el servicio (al parar, la pantalla se apaga)
   instalar                  Instala el servicio de usuario y lo deja activado al iniciar sesión
 
@@ -26,10 +31,11 @@ Uso: minipantalla <comando> [opciones]
   info                      Muestra la resolución (prueba la conexión)
 
 Opciones:
-  --fit cover|contain|stretch   (poner, guardar, transmitir) recortar, encajar o estirar
+  --fit cover|contain|stretch   (poner, lista, guardar, transmitir) recortar, encajar o estirar
   --colores N                   (guardar, GIF) 2..256, defecto 128; menos = más fluido
 
-Comandos originales (en inglés) también funcionan: save, preview, settings,
+En inglés: set, playlist, overlay, rotate, lock, status, start, stop, install, stream.
+Los comandos del CLI original también funcionan: save, preview, settings,
 factory-reset, nudge. Añade --trace antes del comando para depurar USB.
 EOF
 }
@@ -43,32 +49,76 @@ need_free_usb() {
   fi
 }
 
+ensure_running() {
+  active || systemctl --user start "$UNIT" 2>/dev/null \
+    || echo "Aviso: el servicio no está instalado; ejecuta: minipantalla instalar" >&2
+}
+
 cmd="${1:-}"
 [[ -n $cmd ]] || { usage; exit 1; }
 shift
+
+case "$cmd" in                     # alias en inglés
+  set|show) cmd=poner ;;
+  playlist) cmd=lista ;;
+  overlay) cmd=encima ;;
+  rotate) cmd=rotar ;;
+  lock) cmd=bloqueo; [[ ${1:-} == on ]] && set -- si; [[ ${1:-} == off ]] && set -- no ;;
+  status) cmd=estado ;;
+  start) cmd=iniciar ;;
+  stop) cmd=parar ;;
+  install) cmd=instalar ;;
+  stream) cmd=transmitir ;;
+  help) cmd=ayuda ;;
+esac
 
 case "$cmd" in
   -h|--help|ayuda) usage ;;
   poner)
     [[ $# -ge 1 ]] || { echo "Falta el archivo" >&2; exit 1; }
     "${ACT[@]}" elegir "$@"
-    active || systemctl --user start "$UNIT" 2>/dev/null \
-      || echo "Aviso: el servicio no está instalado; ejecuta: minipantalla instalar" >&2 ;;
+    ensure_running ;;
+  lista)
+    [[ $# -ge 1 ]] || { echo "Faltan los archivos" >&2; exit 1; }
+    "${ACT[@]}" lista "$@"
+    ensure_running ;;
+  encima)
+    [[ $# -ge 1 ]] || { echo "Falta el archivo (o --quitar)" >&2; exit 1; }
+    "${ACT[@]}" encima "$@"
+    [[ $1 == --quitar ]] || ensure_running ;;
   rotar)
     case "${1:-}" in
       0) r=0 ;; 90) r=1 ;; 180) r=2 ;; 270) r=3 ;;
       *) echo "Usa 0, 90, 180 o 270" >&2; exit 1 ;;
     esac
     exec "${ACT[@]}" rotar "$r" ;;
+  bloqueo)
+    [[ ${1:-} =~ ^(si|sí|no)$ ]] || { echo "Usa: minipantalla bloqueo si|no" >&2; exit 1; }
+    exec "${ACT[@]}" bloqueo "$1" ;;
   estado)
+    if [[ -f $ESTADO ]]; then
+      python3 - "$ESTADO" <<'PY'
+import json, os, sys, time
+e = json.load(open(sys.argv[1]))
+a = e.get("archivo") or ""
+print("Pantalla: %s%s (desde las %s)" % (e.get("estado", "?"), ": " + os.path.basename(a) if a else "",
+                                         time.strftime("%H:%M", time.localtime(e.get("desde", 0)))))
+PY
+    fi
     systemctl --user --no-pager status "$UNIT" -n 5 || true ;;
   iniciar) systemctl --user start "$UNIT" ;;
   parar) systemctl --user stop "$UNIT" ;;
   instalar)
-    mkdir -p ~/.config/systemd/user
-    sed "s|@DIR@|$DIR|g" "$DIR/minipantalla.service" > ~/.config/systemd/user/"$UNIT"
+    if [[ $DIR == /usr/lib/minipantalla ]]; then
+      # Instalado con el paquete: la unidad ya está en /usr/lib/systemd/user.
+      rm -f ~/.config/systemd/user/"$UNIT"
+    else
+      mkdir -p ~/.config/systemd/user
+      sed "s|@DIR@|$DIR|g" "$DIR/minipantalla.service" > ~/.config/systemd/user/"$UNIT"
+    fi
     systemctl --user daemon-reload
     systemctl --user enable --now "$UNIT"
+    systemctl --user restart "$UNIT"
     echo "Servicio instalado y en marcha." ;;
   guardar)
     [[ $# -ge 1 ]] || { echo "Falta el archivo" >&2; exit 1; }
